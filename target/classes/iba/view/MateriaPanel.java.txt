@@ -1,0 +1,104 @@
+package iba.view;
+
+import iba.controller.MateriaController;
+import iba.model.Materia;
+
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import java.awt.*;
+import java.util.List;
+
+public class MateriaPanel extends JPanel {
+    private MainFrame mainFrame; 
+    private JTable tabela;
+    private DefaultTableModel modelo;
+    private JTextField txtNomeMateria;
+    private JTextField txtCodigoMateria;
+    
+    // Constantes para as colunas
+    private static final int ID_COL_INDEX = 0; 
+    private static final Object[] COLUNAS = {"ID", "Nome da Matéria", "Código"};
+
+    public MateriaPanel(MainFrame mainFrame) {
+        this.mainFrame = mainFrame;
+        setLayout(new BorderLayout());
+
+        txtNomeMateria = new JTextField(15);
+        txtCodigoMateria = new JTextField(10);
+        
+        // Configuração da Tabela de Visualização e Remoção
+        modelo = new DefaultTableModel(COLUNAS, 0); 
+        tabela = new JTable(modelo);
+        tabela.getColumnModel().getColumn(ID_COL_INDEX).setMaxWidth(0);
+        tabela.getColumnModel().getColumn(ID_COL_INDEX).setMinWidth(0);
+        tabela.getColumnModel().getColumn(ID_COL_INDEX).setPreferredWidth(0);
+        tabela.getColumnModel().getColumn(ID_COL_INDEX).setResizable(false);
+        JScrollPane scroll = new JScrollPane(tabela);
+
+        // Botões de Ação
+        JButton btnAdicionarMateria = new JButton("Adicionar Matéria");
+        JButton btnRemoverMateria = new JButton("Remover Selecionada");
+        JButton btnVoltar = new JButton("Voltar ao Menu Principal");
+
+        btnAdicionarMateria.addActionListener(e -> adicionarMateria());
+        btnRemoverMateria.addActionListener(e -> removerMateria());
+        btnVoltar.addActionListener(e -> mainFrame.voltarAoMenuPrincipal());
+
+        // Painel de Entrada
+        JPanel inputPanel = new JPanel(new FlowLayout());
+        inputPanel.add(new JLabel("Nome da Matéria:"));
+        inputPanel.add(txtNomeMateria);
+        inputPanel.add(new JLabel("Código:"));
+        inputPanel.add(txtCodigoMateria);
+        inputPanel.add(btnAdicionarMateria);
+        inputPanel.add(btnRemoverMateria);
+        inputPanel.add(btnVoltar);
+
+        // Adiciona painel de entrada ao topo e a tabela no centro
+        add(inputPanel, BorderLayout.NORTH);
+        add(scroll, BorderLayout.CENTER);
+        
+        carregarTabela();
+    }
+    
+    private void carregarTabela() {
+        modelo.setRowCount(0); // Limpa a tabela
+        List<Materia> lista = MateriaController.obterMaterias(); 
+
+        for (Materia m : lista) {
+            modelo.addRow(new Object[]{m.getId(), m.getNome(), m.getCodigo()});
+        }
+    }
+
+    private void adicionarMateria() {
+        String nome = txtNomeMateria.getText(); 
+        String codigo = txtCodigoMateria.getText(); 
+        
+        if (!nome.isEmpty() && !codigo.isEmpty()) {
+            Materia materia = new Materia(nome, codigo);
+            MateriaController.adicionarMateria(materia);
+            JOptionPane.showMessageDialog(this, "Matéria adicionada com sucesso!");
+            txtNomeMateria.setText(""); 
+            txtCodigoMateria.setText("");
+            carregarTabela(); // Recarrega a tabela após a adição
+        } else {
+            JOptionPane.showMessageDialog(this, "Preencha todos os campos.");
+        }
+    }
+    
+    // NOVO MÉTODO: Remove por ID (Long)
+    private void removerMateria() {
+        int selected = tabela.getSelectedRow();
+        if (selected >= 0) {
+            try {
+                Long id = (Long) modelo.getValueAt(selected, ID_COL_INDEX);
+                
+                MateriaController.removerMateria(id); 
+                carregarTabela();
+                JOptionPane.showMessageDialog(this, "Matéria removida com sucesso!");
+            } catch (Exception e) {
+                 JOptionPane.showMessageDialog(this, "Erro ao remover matéria. Verifique se ela não está vinculada a um Curso.");
+            }
+        }
+    }
+}

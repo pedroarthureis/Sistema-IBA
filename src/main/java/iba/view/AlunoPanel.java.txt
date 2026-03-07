@@ -1,0 +1,198 @@
+package iba.view;
+
+import iba.controller.AlunoController;
+import iba.controller.CursoController;
+import iba.model.Aluno;
+import iba.model.Curso;
+import iba.model.Nota;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import java.awt.FlowLayout;
+
+public class AlunoPanel extends JPanel {
+    private JTable tabela;                       
+    private DefaultTableModel modelo;            
+    private MainFrame mainFrame;                 
+    
+    // CAMPOS DE ENTRADA DE DADOS ADICIONADOS AQUI
+    private JTextField txtNome;
+    private JTextField txtRegistro;
+    private JTextField txtPeriodo;
+    private JComboBox<Curso> comboCursos;
+    
+    // ÍNDICE DA COLUNA OCULTA PARA O ID (Chave Primária)
+    private static final int ID_COL_INDEX = 0; 
+    // Colunas visíveis: Nome, Registro, Período, Curso, Notas. ID é a primeira (0).
+    private static final Object[] COLUNAS = {"ID", "Nome", "Registro", "Período", "Curso", "Notas"};
+
+    public AlunoPanel(MainFrame mainFrame) {
+        this.mainFrame = mainFrame;
+
+        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+
+        // Inicialização dos campos de entrada
+        txtNome = new JTextField(15);
+        txtRegistro = new JTextField(10);
+        txtPeriodo = new JTextField(5);
+        comboCursos = new JComboBox<>();
+        carregarCursos(); // NOVO MÉTODO PARA CARREGAR OS CURSOS NO COMBO BOX
+
+        // Painel de Input de Dados
+        JPanel inputPanel = new JPanel(new FlowLayout());
+        inputPanel.add(new JLabel("Nome:"));
+        inputPanel.add(txtNome);
+        inputPanel.add(new JLabel("Registro:"));
+        inputPanel.add(txtRegistro);
+        inputPanel.add(new JLabel("Período:"));
+        inputPanel.add(txtPeriodo);
+        inputPanel.add(new JLabel("Curso:"));
+        inputPanel.add(comboCursos);
+        
+        JButton btnAdicionar = new JButton("Adicionar Aluno");
+        btnAdicionar.addActionListener(e -> adicionarAluno());
+        inputPanel.add(btnAdicionar);
+        
+        // Adiciona o painel de input no topo
+        add(inputPanel);
+
+
+        // Configuração da Tabela
+        modelo = new DefaultTableModel(COLUNAS, 0);
+        tabela = new JTable(modelo);
+        
+        // Esconde a coluna do ID (0)
+        tabela.getColumnModel().getColumn(ID_COL_INDEX).setMaxWidth(0);
+        tabela.getColumnModel().getColumn(ID_COL_INDEX).setMinWidth(0);
+        tabela.getColumnModel().getColumn(ID_COL_INDEX).setPreferredWidth(0);
+        tabela.getColumnModel().getColumn(ID_COL_INDEX).setResizable(false);
+        
+        JScrollPane scroll = new JScrollPane(tabela); 
+
+        // Botões de Ação da Tabela (Remover e Voltar)
+        JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.CENTER));
+        JButton btnRemover = new JButton("Remover Aluno");
+        JButton btnVoltar = new JButton("Voltar ao Menu");
+        
+        btnRemover.addActionListener(e -> removerAluno());
+        btnVoltar.addActionListener(e -> mainFrame.voltarAoMenuPrincipal());
+        
+        actionPanel.add(btnRemover);
+        actionPanel.add(btnVoltar);
+
+        add(scroll);
+        add(actionPanel);
+
+        carregarTabela(); // Carrega os dados na inicialização
+    }
+    
+    // NOVO MÉTODO: Carrega a lista de cursos para o ComboBox
+    private void carregarCursos() {
+        comboCursos.removeAllItems();
+        try {
+            List<Curso> cursos = CursoController.getCursos(); // Busca Cursos no banco
+            if (cursos.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Nenhum curso cadastrado. Cadastre cursos antes de adicionar alunos.");
+            } else {
+                for (Curso c : cursos) {
+                    comboCursos.addItem(c);
+                }
+            }
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, "Erro ao carregar cursos: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    private void carregarTabela() {
+        modelo.setRowCount(0); 
+
+        List<Aluno> lista = AlunoController.getAlunos(); // Busca Alunos no banco
+
+        for (Aluno a : lista) {
+            String notasStr = formatarNotas(a.getNotas()); 
+            
+            modelo.addRow(new Object[]{
+                a.getId(),         // O ID é a primeira coluna (agora escondida)
+                a.getNome(),       
+                a.getRegistro(), 
+                a.getPeriodo(), 
+                a.getCurso().getNome(), 
+                notasStr
+            });
+        }
+    }
+    
+    // Método de formatação das Notas (mantido)
+    private String formatarNotas(List<Nota> notas) {
+        if (notas == null || notas.isEmpty()) return "N/A";
+        StringBuilder sb = new StringBuilder();
+        for (Nota n : notas) {
+             // Formato: Materia(valor);
+             sb.append(n.getMateria().getCodigo()).append("(").append(n.getValor()).append("); ");
+        }
+        return sb.toString();
+    }
+
+    // LÓGICA CORRIGIDA para adicionar Aluno
+    private void adicionarAluno() {
+        String nome = txtNome.getText();
+        String registro = txtRegistro.getText();
+        String periodo = txtPeriodo.getText();
+        // PEGA O OBJETO CURSO DIRETAMENTE DO COMBO BOX (que já foi carregado do banco)
+        Curso cursoSelecionado = (Curso) comboCursos.getSelectedItem();
+        
+        if (nome.isEmpty() || registro.isEmpty() || periodo.isEmpty() || cursoSelecionado == null) {
+            JOptionPane.showMessageDialog(this, "Preencha todos os campos e selecione um curso.");
+            return;
+        }
+
+        try {
+            // Verifica se o Aluno já existe (para evitar erro de 'unique=true' no registro)
+            if (AlunoController.getAlunoPorRegistro(registro) != null) {
+                 JOptionPane.showMessageDialog(this, "Já existe um aluno com este registro.");
+                 return;
+            }
+            
+            // Cria o novo Aluno. O objeto 'cursoSelecionado' é um objeto Detached (com ID válido)
+            // ou Managed (dependendo da configuração do DAO), mas o importante é que ele
+            // POSSUI um ID válido que existe no banco, resolvendo o problema de Foreign Key.
+            Aluno novoAluno = new Aluno(nome, registro, cursoSelecionado, periodo, new ArrayList<>());
+
+            AlunoController.adicionarAluno(novoAluno); // Persistência usando GenericoDAO.salvar(aluno)
+            
+            JOptionPane.showMessageDialog(this, "Aluno adicionado com sucesso!");
+            
+            // Limpa os campos após a adição
+            txtNome.setText("");
+            txtRegistro.setText("");
+            txtPeriodo.setText("");
+            carregarTabela(); 
+
+        } catch (Exception e) {
+            // Este catch deve ser o principal ponto de diagnóstico se o erro persistir.
+            JOptionPane.showMessageDialog(this, "Erro ao adicionar aluno. Verifique se o registro é único e se o Curso foi selecionado corretamente.\nDetalhes: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    private void removerAluno() {
+        int selected = tabela.getSelectedRow(); 
+        if (selected >= 0) {
+            try {
+                // Obtém o ID da célula (coluna 0, que está oculta) e faz o cast para Long
+                Long id = (Long) modelo.getValueAt(selected, ID_COL_INDEX);
+                
+                // Chama o controlador para remover por ID
+                AlunoController.removerAluno(id); 
+                
+                carregarTabela(); 
+                JOptionPane.showMessageDialog(this, "Aluno removido com sucesso!");
+            } catch (Exception e) {
+                 JOptionPane.showMessageDialog(this, "Erro ao remover aluno. Verifique se o aluno não possui notas associadas que impeçam a remoção.");
+                 e.printStackTrace();
+            }
+        }
+    }
+}

@@ -1,0 +1,95 @@
+package iba.view;
+
+import iba.controller.ProfessorController;
+import iba.model.Professor;
+import java.util.List;
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+
+public class ProfessorPanel extends JPanel {
+   private JTable tabela; 
+   private DefaultTableModel modelo; 
+   private MainFrame mainFrame; // Referência da MainFrame para navegação
+   
+   // Constantes para as colunas da tabela
+   private static final int ID_COL_INDEX = 0; 
+   private static final Object[] COLUNAS = {"ID", "Nome", "CPF", "Área"};
+
+   public ProfessorPanel(MainFrame mainFrame) {
+      this.mainFrame = mainFrame;
+
+      setLayout(new BoxLayout(this, BoxLayout.Y_AXIS)); 
+      
+      modelo = new DefaultTableModel(COLUNAS, 0); 
+      tabela = new JTable(modelo);
+      
+      // Configuração para esconder a coluna ID (coluna 0)
+      tabela.getColumnModel().getColumn(ID_COL_INDEX).setMaxWidth(0);
+      tabela.getColumnModel().getColumn(ID_COL_INDEX).setMinWidth(0);
+      tabela.getColumnModel().getColumn(ID_COL_INDEX).setPreferredWidth(0);
+      tabela.getColumnModel().getColumn(ID_COL_INDEX).setResizable(false);
+      
+      JScrollPane scroll = new JScrollPane(tabela); 
+
+      JButton btnAdicionar = new JButton("Adicionar Professor");
+      JButton btnRemover = new JButton("Remover Selecionado");
+      JButton btnVoltar = new JButton("Voltar ao Menu Principal");
+
+      btnAdicionar.addActionListener(e -> adicionarProfessor());
+      btnRemover.addActionListener(e -> removerProfessor());
+      btnVoltar.addActionListener(e -> mainFrame.voltarAoMenuPrincipal()); // Usando o método correto da MainFrame
+      
+      JPanel buttonPanel = new JPanel();
+      buttonPanel.add(btnAdicionar);
+      buttonPanel.add(btnRemover);
+      buttonPanel.add(btnVoltar);
+      
+      add(scroll);
+      add(buttonPanel);
+
+      carregarTabela();
+   }
+
+   private void carregarTabela() {
+      modelo.setRowCount(0); // Limpa a tabela
+      List<Professor> lista = ProfessorController.getProfessores(); 
+
+      // Adiciona cada professor como uma linha, com o ID na primeira coluna (oculta)
+      for (Professor p : lista) {
+         modelo.addRow(new Object[]{p.getId(), p.getNome(), p.getCpf(), p.getArea()});
+      }
+   }
+
+   // MÉTODO REFATORADO: Remove por ID (Long), não por índice
+   private void removerProfessor() {
+      int selected = tabela.getSelectedRow();
+      if (selected >= 0) {
+         try {
+            // Obtém o ID da célula oculta e faz o cast para Long
+            Long id = (Long) modelo.getValueAt(selected, ID_COL_INDEX);
+            
+            ProfessorController.remover(id); 
+            carregarTabela(); 
+            JOptionPane.showMessageDialog(this, "Professor removido com sucesso!");
+         } catch (Exception e) {
+             JOptionPane.showMessageDialog(this, "Erro ao remover professor: " + e.getMessage());
+         }
+      }
+   }
+   
+   private void adicionarProfessor() {
+        // Lógica de adição (pode ser mantida via JOptionPane, mas deve ser ajustada para usar o Controller refatorado)
+        String nome = JOptionPane.showInputDialog(this, "Nome do Professor:");
+        String cpf = JOptionPane.showInputDialog(this, "CPF:");
+        String area = JOptionPane.showInputDialog(this, "Área de Atuação:");
+
+        if (nome != null && cpf != null && area != null && !nome.isEmpty() && !cpf.isEmpty() && !area.isEmpty()) {
+            Professor p = new Professor(nome, cpf, area);
+            ProfessorController.adicionar(p);
+            carregarTabela(); 
+            JOptionPane.showMessageDialog(this, "Professor adicionado com sucesso!");
+        } else if (nome != null) {
+            JOptionPane.showMessageDialog(this, "Todos os campos devem ser preenchidos.");
+        }
+    }
+}

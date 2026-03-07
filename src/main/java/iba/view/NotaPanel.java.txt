@@ -1,0 +1,123 @@
+package iba.view;
+
+import iba.controller.AlunoController;
+import iba.controller.CursoController;
+import iba.model.Aluno;
+import iba.model.Curso;
+import iba.model.Materia;
+import iba.model.Nota;
+
+import javax.swing.*;
+import java.awt.*;
+import java.util.List;
+import java.util.Optional;
+
+public class NotaPanel extends JPanel {
+    private MainFrame mainFrame;
+
+    public NotaPanel(MainFrame mainFrame) {
+        this.mainFrame = mainFrame;
+        setLayout(new BorderLayout()); 
+
+        // ComboBox para Cursos
+        JComboBox<Curso> comboCursos = new JComboBox<>();
+        List<Curso> cursos = CursoController.getCursos(); 
+        cursos.forEach(comboCursos::addItem);
+
+        // ComboBox para Matérias (será populado com base no curso)
+        JComboBox<Materia> comboMaterias = new JComboBox<>();
+
+        // ComboBox para Alunos (será populado com base no curso)
+        JComboBox<Aluno> comboAlunos = new JComboBox<>();
+        
+        // Campo de Texto para a Nota
+        JTextField txtNota = new JTextField(5);
+
+        JButton btnSalvarNota = new JButton("Salvar Nota");
+        JButton btnVoltar = new JButton("Voltar ao Menu Principal");
+        
+        // Adiciona um listener para atualizar Matérias e Alunos ao mudar o Curso
+        comboCursos.addActionListener(e -> {
+            Curso cursoSelecionado = (Curso) comboCursos.getSelectedItem();
+            
+            // Limpa ComboBoxes
+            comboMaterias.removeAllItems();
+            comboAlunos.removeAllItems();
+            
+            if (cursoSelecionado != null) {
+                // 1. Carrega Matérias do Curso
+                cursoSelecionado.getMaterias().forEach(comboMaterias::addItem);
+                
+                // 2. Carrega Alunos do Curso
+                // É necessário uma busca personalizada no AlunoController para carregar alunos por curso
+                // Por simplicidade aqui, vamos carregar todos e filtrar na View (o ideal seria filtrar no Controller/DAO)
+                List<Aluno> todosAlunos = AlunoController.getAlunos();
+                todosAlunos.stream()
+                           .filter(a -> a.getCurso().getId().equals(cursoSelecionado.getId()))
+                           .forEach(comboAlunos::addItem);
+            }
+        });
+        
+        // Tenta carregar os dados iniciais
+        if (comboCursos.getItemCount() > 0) {
+            comboCursos.setSelectedIndex(0);
+        }
+
+        btnSalvarNota.addActionListener(e -> {
+            try {
+                Aluno alunoSelecionado = (Aluno) comboAlunos.getSelectedItem();
+                Materia materiaSelecionada = (Materia) comboMaterias.getSelectedItem();
+                double valor = Double.parseDouble(txtNota.getText());
+                
+                if (alunoSelecionado == null || materiaSelecionada == null) {
+                    JOptionPane.showMessageDialog(this, "Selecione Aluno e Matéria.");
+                    return;
+                }
+
+                // Lógica de Salvar/Atualizar Nota
+                Optional<Nota> notaExistenteOpt = alunoSelecionado.getNotas().stream()
+                    .filter(n -> n.getMateria().getId().equals(materiaSelecionada.getId()))
+                    .findFirst();
+                
+                if (notaExistenteOpt.isPresent()) {
+                    // ATUALIZA: Se a nota existe, atualiza o valor
+                    Nota nota = notaExistenteOpt.get();
+                    nota.setValor(valor);
+                } else {
+                    // NOVA: Cria uma nova nota
+                    Nota novaNota = new Nota(alunoSelecionado, materiaSelecionada, valor);
+                    alunoSelecionado.getNotas().add(novaNota);
+                }
+                
+                // Salva o Aluno no banco, e o Hibernate cuida de salvar/atualizar as Notas
+                AlunoController.atualizarAluno(alunoSelecionado); 
+                
+                JOptionPane.showMessageDialog(this, "Nota salva com sucesso!");
+                txtNota.setText("");
+
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(this, "Digite um número válido para a nota.");
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(this, "Erro ao salvar nota: " + ex.getMessage());
+                ex.printStackTrace();
+            }
+        });
+
+        btnVoltar.addActionListener(e -> mainFrame.voltarAoMenuPrincipal());
+
+        // Painel interno com layout horizontal
+        JPanel panel = new JPanel(new FlowLayout());
+        panel.add(new JLabel("Curso:"));
+        panel.add(comboCursos);
+        panel.add(new JLabel("Aluno:"));
+        panel.add(comboAlunos);
+        panel.add(new JLabel("Matéria:"));
+        panel.add(comboMaterias);
+        panel.add(new JLabel("Nota:"));
+        panel.add(txtNota);
+        panel.add(btnSalvarNota);
+        panel.add(btnVoltar);
+
+        add(panel, BorderLayout.CENTER);
+    }
+}

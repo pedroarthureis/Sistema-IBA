@@ -1,0 +1,130 @@
+package iba.view;
+
+import iba.controller.CursoController;
+import iba.controller.MateriaController;
+import iba.model.Curso;
+import iba.model.Materia;
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import java.util.ArrayList;
+import java.util.List;
+
+public class CursoPanel extends JPanel {
+    private JTable tabela;                        
+    private DefaultTableModel modelo;             
+    private MainFrame mainFrame;                  
+    
+    // Constantes para as colunas
+    private static final int ID_COL_INDEX = 0; 
+    private static final Object[] COLUNAS = {"ID", "Nome do Curso", "Matérias"};
+
+    public CursoPanel(MainFrame mainFrame) {
+        this.mainFrame = mainFrame;
+
+        setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+
+        modelo = new DefaultTableModel(COLUNAS, 0); 
+        tabela = new JTable(modelo);
+        
+        // Esconde a coluna ID
+        tabela.getColumnModel().getColumn(ID_COL_INDEX).setMaxWidth(0);
+        tabela.getColumnModel().getColumn(ID_COL_INDEX).setMinWidth(0);
+        tabela.getColumnModel().getColumn(ID_COL_INDEX).setPreferredWidth(0);
+        tabela.getColumnModel().getColumn(ID_COL_INDEX).setResizable(false);
+        
+        JScrollPane scroll = new JScrollPane(tabela); 
+
+        JButton btnAdicionar = new JButton("Adicionar Curso");
+        JButton btnRemover = new JButton("Remover Selecionado");
+        JButton btnVoltar = new JButton("Voltar ao Menu Principal");
+
+        btnAdicionar.addActionListener(e -> adicionarCurso());
+        btnRemover.addActionListener(e -> removerCurso());
+        btnVoltar.addActionListener(e -> mainFrame.voltarAoMenuPrincipal());
+        
+        JPanel buttonPanel = new JPanel();
+        buttonPanel.add(btnAdicionar);
+        buttonPanel.add(btnRemover);
+        buttonPanel.add(btnVoltar);
+        
+        add(scroll);
+        add(buttonPanel);
+
+        carregarTabela();
+    }
+
+    private void carregarTabela() {
+        modelo.setRowCount(0); // Limpa a tabela
+        List<Curso> lista = CursoController.getCursos(); // Busca no banco
+
+        for (Curso curso : lista) {
+            // Converte a lista de matérias para uma string exibível
+            String materiasStr = curso.getMaterias().stream()
+                                    .map(Materia::getNome)
+                                    .reduce((n1, n2) -> n1 + ", " + n2)
+                                    .orElse("Nenhuma");
+
+            modelo.addRow(new Object[]{
+                curso.getId(),  // ID oculto
+                curso.getNome(), 
+                materiasStr
+            });
+        }
+    }
+
+    // MÉTODO REFATORADO: Remove por ID (Long), não por índice
+    private void removerCurso() {
+        int selected = tabela.getSelectedRow();
+        if (selected >= 0) {
+            try {
+                // Obtém o ID da célula oculta
+                Long id = (Long) modelo.getValueAt(selected, ID_COL_INDEX);
+                
+                CursoController.removerCurso(id); 
+                carregarTabela(); 
+                JOptionPane.showMessageDialog(this, "Curso removido com sucesso!");
+            } catch (Exception e) {
+                 JOptionPane.showMessageDialog(this, "Erro ao remover curso: " + e.getMessage());
+            }
+        }
+    }
+    
+    // O método adicionarCurso() pode ser mantido, pois já usa os Controllers refatorados
+    private void adicionarCurso() {
+        String nome = JOptionPane.showInputDialog(this, "Nome do Curso:");
+        if (nome != null && !nome.isEmpty()) {
+            List<Materia> materias = new ArrayList<>();
+            List<Materia> todasMaterias = MateriaController.obterMaterias(); // Busca todas as matérias no banco
+
+            if (todasMaterias.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Não há matérias cadastradas. Cadastre matérias primeiro.");
+                return;
+            }
+
+            // Cria o array de nomes para a JList de seleção
+            String[] materiasArray = new String[todasMaterias.size()];
+            for (int i = 0; i < todasMaterias.size(); i++) {
+                materiasArray[i] = todasMaterias.get(i).getNome();
+            }
+
+            JList<String> listaMaterias = new JList<>(materiasArray);
+            listaMaterias.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+            JScrollPane scrollPane = new JScrollPane(listaMaterias);
+            
+            // Diálogo de seleção
+            int option = JOptionPane.showConfirmDialog(this, scrollPane, "Selecione as Matérias", JOptionPane.OK_CANCEL_OPTION);
+
+            if (option == JOptionPane.OK_OPTION) {
+                // Adiciona as matérias selecionadas ao curso, usando o objeto Materia completo
+                for (int i : listaMaterias.getSelectedIndices()) {
+                    materias.add(todasMaterias.get(i));
+                }
+                
+                Curso curso = new Curso(nome, materias);
+                CursoController.adicionarCurso(curso); 
+                carregarTabela(); 
+                JOptionPane.showMessageDialog(this, "Curso adicionado com sucesso!");
+            }
+        }
+    }
+}
